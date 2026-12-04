@@ -15,7 +15,7 @@ export default class OKEX extends Exchange {
   }
 
   async getUrl() {
-    return 'wss://ws.okx.com:8443/ws/v5/public'
+    return 'wss://ws.okx.com/ws/v5/public'
   }
 
   validateProducts(data: any) {
