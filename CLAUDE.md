@@ -11,6 +11,11 @@ UI lives in `src/components/`, state in `src/store/`, shared types in `src/types
 - `npx vue-tsc --noEmit` (typecheck)
 - `npm run build` (production build)
 
+## Commits
+
+Never add Claude, or any other AI assistant, as a co-author: no
+`Co-Authored-By:` trailer naming it in commit messages.
+
 ## Orchestration
 
 Sessions start as the `orchestrator` agent on Sonnet, set by `"agent"` in
