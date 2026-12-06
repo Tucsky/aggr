@@ -61,7 +61,11 @@
           <div></div>
           <span>Merge stablecoins</span>
         </label>
-        <label class="checkbox-control -small mb4" :title="historicalTitle">
+        <label
+          class="checkbox-control -small mb4"
+          :class="{ '-unavailable': !apiHealthy }"
+          :title="historicalTitle"
+        >
           <input
             type="checkbox"
             class="form-control"
@@ -72,6 +76,12 @@
           <div></div>
           <span>With historical data</span>
         </label>
+        <p
+          v-if="!apiHealthy"
+          class="search-dialog__api-hint text-warning text-small mb4"
+        >
+          <i class="icon-warning"></i> aggr-server unreachable
+        </p>
         <label class="checkbox-control -small mb4">
           <input
             type="checkbox"
@@ -1288,6 +1298,16 @@ export default {
       align-items: stretch;
       overflow: hidden;
     }
+  }
+
+  .checkbox-control.-unavailable > span {
+    opacity: 0.5;
+    text-decoration: line-through;
+  }
+
+  &__api-hint {
+    margin-top: -0.25rem;
+    margin-left: 2.625rem;
   }
 
   &__side {
