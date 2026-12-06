@@ -210,7 +210,7 @@ const actions = {
    * supported markets list is emptied (this is what the chart and search use).
    * @param healthy result of a probe the caller already did
    */
-  async getApiSupportedPairs({ commit, state }, healthy?: boolean) {
+  async getApiSupportedPairs({ commit, dispatch, state }, healthy?: boolean) {
     if (typeof healthy === 'undefined') {
       healthy = await checkApiHealth()
     }
@@ -229,9 +229,26 @@ const actions = {
       return
     }
 
+    const wasHealthy = state.apiHealthy
+
     // markets first: listeners reacting to apiHealthy need them
     commit('SET_HISTORICAL_MARKETS', markets)
     commit('SET_API_HEALTHY', healthy)
+
+    if (wasHealthy !== healthy) {
+      // one notice per status change: dismissing it keeps it hidden
+      // until the status changes again
+      dispatch('showNotice', {
+        id: 'api-health',
+        icon: healthy ? 'icon-check' : 'icon-warning',
+        title: healthy
+          ? 'Historical data and alerts are available again'
+          : 'Historical data and alerts are temporarily unavailable',
+        type: healthy ? 'success' : 'warning',
+        // down: stays until dismissed or replaced, up: fades out
+        timeout: healthy ? 6000 : 0
+      })
+    }
   },
   /**
    * Called when a request to the API failed at network level.
