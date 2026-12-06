@@ -8,7 +8,6 @@ import BinanceUs from './binance_us'
 import Bitfinex from './bitfinex'
 import Bitget from './bitget'
 import Bitmart from './bitmart'
-import Bitmex from './bitmex'
 import Bitstamp from './bitstamp'
 import Bitunix from './bitunix'
 import Bybit from './bybit'
@@ -31,7 +30,6 @@ import WhiteBIT from './whitebit'
 export const exchanges = [
   new Aggr(),
   new Aster(),
-  new Bitmex(),
   new BinanceFutures(),
   new BinanceUs(),
   new Kraken(),
