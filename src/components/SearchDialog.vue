@@ -63,21 +63,27 @@
         </label>
         <label
           class="checkbox-control -small mb4"
-          :class="{ '-unavailable': !apiHealthy }"
+          :class="{ '-unavailable': !apiHealthy || isCheckingApi }"
           :title="historicalTitle"
         >
           <input
             type="checkbox"
             class="form-control"
             :checked="searchTypes.historical && apiHealthy"
-            :disabled="!apiHealthy"
+            :disabled="!apiHealthy || isCheckingApi"
             @change="$store.commit('settings/TOGGLE_SEARCH_TYPE', 'historical')"
           />
           <div></div>
           <span>With historical data</span>
         </label>
         <p
-          v-if="!apiHealthy"
+          v-if="isCheckingApi"
+          class="search-dialog__api-hint text-muted text-small mb4"
+        >
+          Checking availability…
+        </p>
+        <p
+          v-else-if="!apiHealthy"
           class="search-dialog__api-hint text-warning text-small mb4"
         >
           <i class="icon-warning"></i> Currently unavailable
@@ -460,6 +466,7 @@ export default {
     noResultsPng,
     noResultsMessage: null,
     isPreloading: false,
+    isCheckingApi: false,
     productsReady: false,
     selectedPaneId: null,
     cacheTimestamp: 0,
@@ -834,7 +841,7 @@ export default {
     this.selectedPaneId = this.paneId
 
     // routine check: is the API still (or again) there ?
-    this.$store.dispatch('app/refreshApiHealth')
+    this.checkApi()
 
     this.initSelection()
 
@@ -875,6 +882,20 @@ export default {
     }
   },
   methods: {
+    async checkApi() {
+      // a healthy API answers right away: only show the pending state
+      // when the answer takes a while (an unreachable API can hang)
+      const timer = setTimeout(() => {
+        this.isCheckingApi = true
+      }, 250)
+
+      try {
+        await this.$store.dispatch('app/refreshApiHealth')
+      } finally {
+        clearTimeout(timer)
+        this.isCheckingApi = false
+      }
+    },
     onInput(event) {
       this.page = 0
       this.query = event.target.value
