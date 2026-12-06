@@ -1,7 +1,7 @@
 import store from '@/store'
 import { ProductsData, ProductsStorage } from '@/types/types'
 import { PRODUCTS_EXPIRES_AFTER } from '@/utils/constants'
-import { checkApiHealth, getApiUrl } from '../utils/helpers'
+import { getApiUrl } from '../utils/helpers'
 import aggregatorService from './aggregatorService'
 import workspacesService from './workspacesService'
 
@@ -493,10 +493,6 @@ export async function getApiSupportedMarkets() {
     // console.error(error)
   }
 
-  if (!(await checkApiHealth())) {
-    return products
-  }
-
   try {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 5000)
@@ -573,7 +569,9 @@ export async function resolvePairs(pairs: string[]) {
 
   const historicalMarkets = store.state.app.historicalMarkets
   const searchPreference = store.state.settings.searchTypes
-  const historicalOnly = searchPreference.historical
+  // the filter can't apply while aggr-server is down (no historical markets)
+  const historicalOnly =
+    searchPreference.historical && store.state.app.apiHealthy
   const searchTypes = {
     spot: searchPreference.spots,
     perp: searchPreference.perpetuals,

@@ -61,11 +61,12 @@
           <div></div>
           <span>Merge stablecoins</span>
         </label>
-        <label class="checkbox-control -small mb4">
+        <label class="checkbox-control -small mb4" :title="historicalTitle">
           <input
             type="checkbox"
             class="form-control"
-            :checked="searchTypes.historical"
+            :checked="searchTypes.historical && apiHealthy"
+            :disabled="!apiHealthy"
             @change="$store.commit('settings/TOGGLE_SEARCH_TYPE', 'historical')"
           />
           <div></div>
@@ -573,7 +574,7 @@ export default {
       )
     },
     hasFilters() {
-      const hasHistorical = this.searchTypes.historical
+      const hasHistorical = this.searchTypes.historical && this.apiHealthy
       const hasSpot = this.searchTypes.spots
       const hasPerpetuals = this.searchTypes.perpetuals
       const hasFutures = this.searchTypes.futures
@@ -585,6 +586,14 @@ export default {
         hasPerpetuals ||
         hasFutures
       )
+    },
+    apiHealthy() {
+      return this.$store.state.app.apiHealthy
+    },
+    historicalTitle() {
+      return this.apiHealthy
+        ? null
+        : 'Historical data needs aggr-server, which cannot be reached right now'
     },
     historicalMarkets() {
       return this.$store.state.app.historicalMarkets
@@ -605,7 +614,7 @@ export default {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const id = this.cacheTimestamp
 
-      const hasHistorical = this.searchTypes.historical
+      const hasHistorical = this.searchTypes.historical && this.apiHealthy
       const hasSpot = this.searchTypes.spots
       const hasPerpetuals = this.searchTypes.perpetuals
       const hasFutures = this.searchTypes.futures
@@ -813,6 +822,9 @@ export default {
   },
   async created() {
     this.selectedPaneId = this.paneId
+
+    // routine check: is aggr-server still (or again) there ?
+    this.$store.dispatch('app/refreshApiHealth')
 
     this.initSelection()
 
@@ -1239,9 +1251,7 @@ export default {
           continue
         }
 
-        const product = index.find(
-          product => product.id === market
-        )
+        const product = index.find(product => product.id === market)
         selectedProducts[market] = product
 
         if (id) {

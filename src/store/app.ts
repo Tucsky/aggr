@@ -1,5 +1,5 @@
 import dialogService from '@/services/dialogService'
-import { randomString } from '@/utils/helpers'
+import { checkApiHealth, randomString } from '@/utils/helpers'
 import Vue from 'vue'
 import { ActionTree, GetterTree, Module, MutationTree } from 'vuex'
 import { ModulesState } from '.'
@@ -42,6 +42,7 @@ export interface AppState {
   isBooted: boolean
   isLoading: boolean
   isExchangesReady: boolean
+  apiHealthy: boolean
   showSearch: boolean
   historicalMarkets: string[]
   apiSupportedTimeframes: string[]
@@ -56,6 +57,7 @@ const state = {
   isBooted: false,
   isLoading: false,
   isExchangesReady: false,
+  apiHealthy: true,
   showSearch: false,
   activeExchanges: {},
   notices: [],
@@ -65,6 +67,9 @@ const state = {
   buildDate: 'now',
   focusedPaneId: null
 } as AppState
+
+// latest api sync wins: a slow older one must not overwrite a newer result
+let apiSyncId = 0
 
 const actions = {
   async boot({ commit, dispatch }) {
@@ -194,9 +199,42 @@ const actions = {
 
     commit('TOGGLE_SEARCH', false)
   },
-  async getApiSupportedPairs({ commit }) {
-    const markets = await getApiSupportedMarkets()
+  /**
+   * Sync supported markets and api health.
+   * Without a reachable aggr-server there is no historical data, so the
+   * supported markets list is emptied (this is what the chart and search use).
+   * @param healthy result of a probe the caller already did
+   */
+  async getApiSupportedPairs({ commit, state }, healthy?: boolean) {
+    if (typeof healthy === 'undefined') {
+      healthy = await checkApiHealth()
+    }
+
+    const syncId = ++apiSyncId
+
+    if (state.apiHealthy && !healthy) {
+      console.warn('[api] aggr-server unreachable, running without it')
+    }
+
+    const markets = healthy ? await getApiSupportedMarkets() : []
+
+    if (syncId !== apiSyncId) {
+      return
+    }
+
+    // markets first: listeners reacting to apiHealthy need them
     commit('SET_HISTORICAL_MARKETS', markets)
+    commit('SET_API_HEALTHY', healthy)
+  },
+  /**
+   * Re-probe aggr-server, only resync when its status changed
+   */
+  async refreshApiHealth({ dispatch, state }) {
+    const healthy = await checkApiHealth()
+
+    if (healthy !== state.apiHealthy) {
+      await dispatch('getApiSupportedPairs', healthy)
+    }
   }
 } as ActionTree<AppState, ModulesState>
 
@@ -232,6 +270,9 @@ const mutations = {
   },
   TOGGLE_SEARCH(state, value) {
     state.showSearch = typeof value === 'boolean' ? value : !state.showSearch
+  },
+  SET_API_HEALTHY(state, value: boolean) {
+    state.apiHealthy = value
   },
   SET_HISTORICAL_MARKETS(state, value) {
     state.historicalMarkets = value
