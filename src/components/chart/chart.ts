@@ -172,9 +172,14 @@ export default class Chart {
     // the API came back: historical data and alerts are available again
     this._unwatchApiHealth = store.watch(
       state => state.app.apiHealthy,
-      async healthy => {
+      healthy => {
         if (healthy) {
-          await this.refreshMarkets()
+          // only refresh what the API provides: a full refreshMarkets() would
+          // also reset price scales (zoom) and decimals, the chart must stay as is
+          this.historicalMarkets =
+            historicalService.filterOutUnavailableMarkets(
+              store.state.panes.panes[this.paneId].markets
+            )
           this.fetch()
           this.renderAlerts()
         }
