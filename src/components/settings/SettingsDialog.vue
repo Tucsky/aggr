@@ -405,6 +405,7 @@ import ToggableSection from '@/components/framework/ToggableSection.vue'
 import Btn from '@/components/framework/Btn.vue'
 import importService from '@/services/importService'
 import workspacesService from '@/services/workspacesService'
+import { fetchRandomWorkspaceName } from '@/utils/workspaceName'
 
 import DialogMixin from '@/mixins/dialogMixin'
 
@@ -567,29 +568,11 @@ export default {
     },
 
     async createBlankWorkspace() {
-      const fetchWithTimeout = async (url, options, timeout = 5000) => {
-        return Promise.race([
-          fetch(url, options),
-          new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('Request timed out')), timeout)
-          )
-        ])
-      }
-
       let randomName = 'Untitled'
+      this.fetchingWords = true
+
       try {
-        this.fetchingWords = true
-        const response = await fetchWithTimeout(
-          'https://random-word-api.herokuapp.com/word?number=2',
-          undefined,
-          3000 // Set timeout to 3 seconds
-        )
-        const words = await response.json()
-        randomName = words
-          .map(word => word[0].toUpperCase() + word.slice(1))
-          .join('')
-      } catch (error) {
-        console.error('Failed to fetch random name:', error)
+        randomName = await fetchRandomWorkspaceName()
       } finally {
         this.fetchingWords = false
       }
@@ -607,7 +590,9 @@ export default {
       }
 
       await this.close()
-      const workspace = await workspacesService.createWorkspace(name)
+      const workspace = await workspacesService.createWorkspace(
+        name || randomName
+      )
 
       await workspacesService.setCurrentWorkspace(workspace)
     },
