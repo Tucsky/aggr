@@ -61,16 +61,33 @@
           <div></div>
           <span>Merge stablecoins</span>
         </label>
-        <label class="checkbox-control -small mb4">
+        <label
+          class="checkbox-control -small mb4"
+          :class="{ '-unavailable': !historicalDataAvailable || isCheckingApi }"
+          :title="historicalTitle"
+        >
           <input
             type="checkbox"
             class="form-control"
-            :checked="searchTypes.historical"
+            :checked="searchTypes.historical && historicalDataAvailable"
+            :disabled="!historicalDataAvailable || isCheckingApi"
             @change="$store.commit('settings/TOGGLE_SEARCH_TYPE', 'historical')"
           />
           <div></div>
           <span>With historical data</span>
         </label>
+        <p
+          v-if="isCheckingApi"
+          class="search-dialog__api-hint text-muted text-small mb4"
+        >
+          Checking availability…
+        </p>
+        <p
+          v-else-if="!historicalDataAvailable"
+          class="search-dialog__api-hint text-warning text-small mb4"
+        >
+          <i class="icon-warning"></i> Currently unavailable
+        </p>
         <label class="checkbox-control -small mb4">
           <input
             type="checkbox"
@@ -449,6 +466,7 @@ export default {
     noResultsPng,
     noResultsMessage: null,
     isPreloading: false,
+    isCheckingApi: false,
     productsReady: false,
     selectedPaneId: null,
     cacheTimestamp: 0,
@@ -573,7 +591,8 @@ export default {
       )
     },
     hasFilters() {
-      const hasHistorical = this.searchTypes.historical
+      const hasHistorical =
+        this.searchTypes.historical && this.historicalDataAvailable
       const hasSpot = this.searchTypes.spots
       const hasPerpetuals = this.searchTypes.perpetuals
       const hasFutures = this.searchTypes.futures
@@ -585,6 +604,14 @@ export default {
         hasPerpetuals ||
         hasFutures
       )
+    },
+    historicalDataAvailable() {
+      return this.$store.getters['app/historicalDataAvailable']
+    },
+    historicalTitle() {
+      return this.historicalDataAvailable
+        ? null
+        : 'Historical data is temporarily unavailable, try again in a moment'
     },
     historicalMarkets() {
       return this.$store.state.app.historicalMarkets
@@ -605,7 +632,8 @@ export default {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const id = this.cacheTimestamp
 
-      const hasHistorical = this.searchTypes.historical
+      const hasHistorical =
+        this.searchTypes.historical && this.historicalDataAvailable
       const hasSpot = this.searchTypes.spots
       const hasPerpetuals = this.searchTypes.perpetuals
       const hasFutures = this.searchTypes.futures
@@ -814,6 +842,9 @@ export default {
   async created() {
     this.selectedPaneId = this.paneId
 
+    // routine check: is the API still (or again) there ?
+    this.checkApi()
+
     this.initSelection()
 
     this.isPreloading = true
@@ -853,6 +884,20 @@ export default {
     }
   },
   methods: {
+    async checkApi() {
+      // a healthy API answers right away: only show the pending state
+      // when the answer takes a while (an unreachable API can hang)
+      const timer = setTimeout(() => {
+        this.isCheckingApi = true
+      }, 250)
+
+      try {
+        await this.$store.dispatch('app/refreshApiHealth')
+      } finally {
+        clearTimeout(timer)
+        this.isCheckingApi = false
+      }
+    },
     onInput(event) {
       this.page = 0
       this.query = event.target.value
@@ -1239,9 +1284,7 @@ export default {
           continue
         }
 
-        const product = index.find(
-          product => product.id === market
-        )
+        const product = index.find(product => product.id === market)
         selectedProducts[market] = product
 
         if (id) {
@@ -1278,6 +1321,16 @@ export default {
       align-items: stretch;
       overflow: hidden;
     }
+  }
+
+  .checkbox-control.-unavailable > span {
+    opacity: 0.5;
+    text-decoration: line-through;
+  }
+
+  &__api-hint {
+    margin-top: -0.25rem;
+    margin-left: 2.625rem;
   }
 
   &__side {

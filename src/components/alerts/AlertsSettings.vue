@@ -3,8 +3,12 @@
     class="alerts-settings"
     :value="alerts"
     label="Price alerts"
+    :disabled="!apiHealthy"
     @change="toggleAlerts($event)"
   >
+    <p v-if="!apiHealthy" class="mt0 text-warning">
+      <i class="icon-warning"></i> Alerts are temporarily unavailable.
+    </p>
     <p class="mt0 text-color-50">
       <i class="icon-info"></i> Uses average price of the coin
     </p>
@@ -135,6 +139,10 @@ export default class AlertsSettings extends Vue {
 
   get alertSound() {
     return this.$store.state.settings.alertSound
+  }
+
+  get apiHealthy() {
+    return this.$store.state.app.apiHealthy
   }
 
   get alerts() {

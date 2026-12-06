@@ -54,7 +54,9 @@ export default class AlertEventHandler {
       this.chart.chartInstance.timeScale().coordinateToLogical(this.offset.x)
     ) as IPriceLine
 
-    const canCreate = store.state.settings.alertsClick || event.altKey
+    const canCreate =
+      store.state.app.apiHealthy &&
+      (store.state.settings.alertsClick || event.altKey)
 
     if (!this.priceline && !canCreate) {
       return false

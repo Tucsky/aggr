@@ -140,6 +140,7 @@ export default class Chart {
   private _queueHandler = this.releaseQueue.bind(this)
   private _refreshDecimalsHandler = this.refreshAutoDecimals.bind(this)
   private _promiseOfMarkets: Promise<void>
+  private _unwatchApiHealth: () => void
   private _promiseOfMarketsRender: Promise<void>
   private _priceIndicatorId: string
   private _priceApi: IndicatorApi
@@ -167,6 +168,26 @@ export default class Chart {
     this.fetch()
 
     aggregatorService.on('decimals', this._refreshDecimalsHandler)
+
+    // Alerts can recover before the historical market catalog does.
+    this._unwatchApiHealth = store.watch(
+      (state, getters) =>
+        state.app.apiHealthy ? getters['app/historicalDataAvailable'] : null,
+      historicalDataAvailable => {
+        if (historicalDataAvailable) {
+          // only refresh what the API provides: a full refreshMarkets() would
+          // also reset price scales (zoom) and decimals, the chart must stay as is
+          this.historicalMarkets =
+            historicalService.filterOutUnavailableMarkets(
+              store.state.panes.panes[this.paneId].markets
+            )
+          this.fetch()
+        }
+        if (historicalDataAvailable !== null) {
+          this.renderAlerts()
+        }
+      }
+    )
 
     this.fillGapsWithEmpty = Boolean(store.state[this.paneId].fillGapsWithEmpty)
   }
@@ -1022,6 +1043,10 @@ export default class Chart {
     this.clearRecycle()
 
     aggregatorService.off('decimals', this._refreshDecimalsHandler)
+
+    if (this._unwatchApiHealth) {
+      this._unwatchApiHealth()
+    }
   }
 
   /**
@@ -1592,6 +1617,7 @@ export default class Chart {
   async renderAlerts() {
     if (
       this._alertsRendered ||
+      !store.state.app.apiHealthy ||
       !store.state.settings.alerts ||
       !store.state[this.paneId].showAlerts
     ) {
@@ -2419,7 +2445,7 @@ export default class Chart {
     const alreadyHasData =
       this.chartCache.cacheRange && this.chartCache.cacheRange.from
 
-    if (!this.historicalMarkets.length) {
+    if (!store.state.app.apiHealthy || !this.historicalMarkets.length) {
       return
     }
 
@@ -2704,6 +2730,10 @@ export default class Chart {
   }
 
   async createAlertAtPrice(price, timestamp) {
+    if (!store.state.app.apiHealthy) {
+      return
+    }
+
     if (!store.state.settings.alerts) {
       if (
         !(await dialogService.confirm({
