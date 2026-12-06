@@ -449,6 +449,11 @@ export function parseVersion(version: string): number {
 }
 
 export function handleFetchError(err): void {
+  if (err instanceof TypeError) {
+    // network failure (fetch rejects with a TypeError): the API may be down
+    store.dispatch('app/reportApiFailure')
+  }
+
   if (err instanceof Error) {
     const hasSomethingToSay = err.message && err.message !== 'Failed to fetch'
 

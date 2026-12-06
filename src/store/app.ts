@@ -71,6 +71,11 @@ const state = {
 // latest api sync wins: a slow older one must not overwrite a newer result
 let apiSyncId = 0
 
+// consecutive network failures on api requests (reset after a quiet minute)
+const API_FAILURES_THRESHOLD = 2
+let apiFailures = 0
+let apiFailuresTimeout: number
+
 const actions = {
   async boot({ commit, dispatch }) {
     await dispatch('getApiSupportedPairs')
@@ -227,6 +232,25 @@ const actions = {
     // markets first: listeners reacting to apiHealthy need them
     commit('SET_HISTORICAL_MARKETS', markets)
     commit('SET_API_HEALTHY', healthy)
+  },
+  /**
+   * Called when a request to the API failed at network level.
+   * After a few failures in a row, probe the API to find out if it went down.
+   */
+  async reportApiFailure({ dispatch, state }) {
+    if (!state.apiHealthy) {
+      return
+    }
+
+    clearTimeout(apiFailuresTimeout)
+    apiFailuresTimeout = setTimeout(() => {
+      apiFailures = 0
+    }, 60000) as unknown as number
+
+    if (++apiFailures >= API_FAILURES_THRESHOLD) {
+      apiFailures = 0
+      await dispatch('refreshApiHealth')
+    }
   },
   /**
    * Re-probe the API, only resync when its status changed
