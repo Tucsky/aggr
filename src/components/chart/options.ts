@@ -5,7 +5,9 @@ import {
   ColorType,
   DeepPartial,
   LineType,
-  LineWidth
+  LineWidth,
+  TickMarkType,
+  Time
 } from 'lightweight-charts'
 import { ChartPaneState, IndicatorSettings } from '@/store/panesSettings/chart'
 import merge from 'lodash.merge'
@@ -13,6 +15,39 @@ import { getCustomPlotOptions } from './buildUtils'
 
 const computedDefaultValues = {}
 const computedOptionTypes = {}
+
+function padTimeUnit(value: number): string {
+  return value < 10 ? '0' + value : '' + value
+}
+
+/**
+ * The default formatter of lightweight-charts asks Intl for `hour12: false`,
+ * which some engines (en-US locales) render as "24:xx" for the 00:00 - 00:59 hour.
+ * Time ticks are formatted by hand instead, anything else falls back to the default.
+ */
+export function formatTimeTickMark(
+  time: Time,
+  tickMarkType: TickMarkType
+): string | null {
+  if (
+    typeof time !== 'number' ||
+    (tickMarkType !== TickMarkType.Time &&
+      tickMarkType !== TickMarkType.TimeWithSeconds)
+  ) {
+    return null
+  }
+
+  // chart times are already shifted by the timezone offset, so read UTC fields
+  const date = new Date(time * 1000)
+  const label =
+    padTimeUnit(date.getUTCHours()) + ':' + padTimeUnit(date.getUTCMinutes())
+
+  if (tickMarkType === TickMarkType.TimeWithSeconds) {
+    return label + ':' + padTimeUnit(date.getUTCSeconds())
+  }
+
+  return label
+}
 
 export const defaultChartOptions: DeepPartial<ChartOptions> = {
   crosshair: {
@@ -66,7 +101,8 @@ export const defaultChartOptions: DeepPartial<ChartOptions> = {
     borderColor: 'rgba(255, 255, 255, .2)',
     visible: true,
     timeVisible: true,
-    secondsVisible: true
+    secondsVisible: true,
+    tickMarkFormatter: formatTimeTickMark
   },
   rightPriceScale: {
     borderColor: 'rgba(255, 255, 255, .2)',
@@ -172,7 +208,8 @@ export const defaultStatsChartOptions = {
     lockVisibleTimeRangeOnResize: true,
     rightBarStaysOnScroll: true,
     borderColor: 'transparent',
-    timeVisible: true
+    timeVisible: true,
+    tickMarkFormatter: formatTimeTickMark
   }
 }
 
