@@ -7,8 +7,7 @@
     @change="toggleAlerts($event)"
   >
     <p v-if="!apiHealthy" class="mt0 text-warning">
-      <i class="icon-warning"></i> Alerts need aggr-server, which can't be
-      reached right now.
+      <i class="icon-warning"></i> Alerts are temporarily unavailable.
     </p>
     <p class="mt0 text-color-50">
       <i class="icon-info"></i> Uses average price of the coin

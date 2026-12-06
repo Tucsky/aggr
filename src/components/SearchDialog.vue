@@ -80,7 +80,7 @@
           v-if="!apiHealthy"
           class="search-dialog__api-hint text-warning text-small mb4"
         >
-          <i class="icon-warning"></i> aggr-server unreachable
+          <i class="icon-warning"></i> Currently unavailable
         </p>
         <label class="checkbox-control -small mb4">
           <input
@@ -603,7 +603,7 @@ export default {
     historicalTitle() {
       return this.apiHealthy
         ? null
-        : 'Historical data needs aggr-server, which cannot be reached right now'
+        : 'Historical data is temporarily unavailable, try again in a moment'
     },
     historicalMarkets() {
       return this.$store.state.app.historicalMarkets
