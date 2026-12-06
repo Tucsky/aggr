@@ -4,7 +4,7 @@ import { ModulesState } from '..'
 export interface WebsitePaneState {
   _id?: string
   url?: string
-  reloadTimer: number
+  reloadTimer: number | string
   interactive?: boolean
   invert?: boolean
   locked?: boolean
