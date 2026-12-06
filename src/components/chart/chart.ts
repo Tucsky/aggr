@@ -169,11 +169,12 @@ export default class Chart {
 
     aggregatorService.on('decimals', this._refreshDecimalsHandler)
 
-    // the API came back: historical data and alerts are available again
+    // Alerts can recover before the historical market catalog does.
     this._unwatchApiHealth = store.watch(
-      state => state.app.apiHealthy,
-      healthy => {
-        if (healthy) {
+      (state, getters) =>
+        state.app.apiHealthy ? getters['app/historicalDataAvailable'] : null,
+      historicalDataAvailable => {
+        if (historicalDataAvailable) {
           // only refresh what the API provides: a full refreshMarkets() would
           // also reset price scales (zoom) and decimals, the chart must stay as is
           this.historicalMarkets =
@@ -181,6 +182,8 @@ export default class Chart {
               store.state.panes.panes[this.paneId].markets
             )
           this.fetch()
+        }
+        if (historicalDataAvailable !== null) {
           this.renderAlerts()
         }
       }

@@ -135,9 +135,9 @@ export default class App extends Vue {
     this.bindDropFile()
     this.startUpdatingPrice()
 
-    // while the API is unreachable, check regularly whether it came back
+    // Retry until both the API and its market catalog are available.
     this.apiHealthInterval = setInterval(() => {
-      if (!this.$store.state.app.apiHealthy) {
+      if (!this.$store.getters['app/historicalDataAvailable']) {
         this.$store.dispatch('app/refreshApiHealth')
       }
     }, 30000) as unknown as number

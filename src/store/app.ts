@@ -71,6 +71,7 @@ const state = {
 // latest api sync wins: a slow older one must not overwrite a newer result
 let apiSyncId = 0
 let lastApiHealthProbe = state.apiHealthy
+let catalogNeedsRetry = false
 
 // consecutive network failures on api requests (reset after a quiet minute)
 const API_FAILURES_THRESHOLD = 2
@@ -218,6 +219,7 @@ const actions = {
 
     lastApiHealthProbe = healthy
     const syncId = ++apiSyncId
+    catalogNeedsRetry = false
 
     if (state.apiHealthy && !healthy) {
       console.warn(
@@ -232,6 +234,7 @@ const actions = {
     }
 
     const wasHealthy = state.apiHealthy
+    catalogNeedsRetry = healthy && !markets.length
 
     // markets first: listeners reacting to apiHealthy need them
     commit('SET_HISTORICAL_MARKETS', markets)
@@ -272,12 +275,12 @@ const actions = {
     }
   },
   /**
-   * Re-probe the API, only resync when the probe result changed
+   * Re-probe the API and retry a missing catalog even if health is unchanged.
    */
   async refreshApiHealth({ dispatch }) {
     const healthy = await checkApiHealth()
 
-    if (healthy !== lastApiHealthProbe) {
+    if (healthy !== lastApiHealthProbe || (healthy && catalogNeedsRetry)) {
       lastApiHealthProbe = healthy
       await dispatch('getApiSupportedPairs', healthy)
     }
@@ -352,6 +355,8 @@ const mutations = {
 } as MutationTree<AppState>
 
 const getters = {
+  historicalDataAvailable: state =>
+    state.apiHealthy && state.historicalMarkets.length > 0,
   getNoticeById: state => id => {
     for (let i = 0; i < state.notices.length; i++) {
       if (state.notices[i].id === id) {

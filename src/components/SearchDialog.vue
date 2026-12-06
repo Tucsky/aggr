@@ -63,14 +63,14 @@
         </label>
         <label
           class="checkbox-control -small mb4"
-          :class="{ '-unavailable': !apiHealthy || isCheckingApi }"
+          :class="{ '-unavailable': !historicalDataAvailable || isCheckingApi }"
           :title="historicalTitle"
         >
           <input
             type="checkbox"
             class="form-control"
-            :checked="searchTypes.historical && apiHealthy"
-            :disabled="!apiHealthy || isCheckingApi"
+            :checked="searchTypes.historical && historicalDataAvailable"
+            :disabled="!historicalDataAvailable || isCheckingApi"
             @change="$store.commit('settings/TOGGLE_SEARCH_TYPE', 'historical')"
           />
           <div></div>
@@ -83,7 +83,7 @@
           Checking availability…
         </p>
         <p
-          v-else-if="!apiHealthy"
+          v-else-if="!historicalDataAvailable"
           class="search-dialog__api-hint text-warning text-small mb4"
         >
           <i class="icon-warning"></i> Currently unavailable
@@ -591,7 +591,8 @@ export default {
       )
     },
     hasFilters() {
-      const hasHistorical = this.searchTypes.historical && this.apiHealthy
+      const hasHistorical =
+        this.searchTypes.historical && this.historicalDataAvailable
       const hasSpot = this.searchTypes.spots
       const hasPerpetuals = this.searchTypes.perpetuals
       const hasFutures = this.searchTypes.futures
@@ -604,11 +605,11 @@ export default {
         hasFutures
       )
     },
-    apiHealthy() {
-      return this.$store.state.app.apiHealthy
+    historicalDataAvailable() {
+      return this.$store.getters['app/historicalDataAvailable']
     },
     historicalTitle() {
-      return this.apiHealthy
+      return this.historicalDataAvailable
         ? null
         : 'Historical data is temporarily unavailable, try again in a moment'
     },
@@ -631,7 +632,8 @@ export default {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const id = this.cacheTimestamp
 
-      const hasHistorical = this.searchTypes.historical && this.apiHealthy
+      const hasHistorical =
+        this.searchTypes.historical && this.historicalDataAvailable
       const hasSpot = this.searchTypes.spots
       const hasPerpetuals = this.searchTypes.perpetuals
       const hasFutures = this.searchTypes.futures
