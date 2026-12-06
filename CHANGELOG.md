@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented here.
 
+## [Unreleased]
+
+- Removed BitMEX (exchange closed)
+
 ## [3.8.3] - 2025-11-29
 
 - Removed Uniswap
