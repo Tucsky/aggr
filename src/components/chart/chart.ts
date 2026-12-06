@@ -2502,7 +2502,22 @@ export default class Chart {
         timeframe,
         this.historicalMarkets
       )
-      .then(results => this.onHistorical(results))
+      .then(results => {
+        if (!results) {
+          this.hasReachedEnd = true
+
+          store.dispatch('app/showNotice', {
+            id: 'no-more-data-' + this.paneId,
+            title: 'No more historical data',
+            type: 'info',
+            timeout: 3000
+          })
+
+          return
+        }
+
+        return this.onHistorical(results)
+      })
       .catch(err => {
         console.error(err)
 
