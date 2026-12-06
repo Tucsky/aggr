@@ -169,7 +169,7 @@ export default class Chart {
 
     aggregatorService.on('decimals', this._refreshDecimalsHandler)
 
-    // aggr-server came back: historical data and alerts are available again
+    // the API came back: historical data and alerts are available again
     this._unwatchApiHealth = store.watch(
       state => state.app.apiHealthy,
       async healthy => {

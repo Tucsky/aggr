@@ -569,7 +569,7 @@ export async function resolvePairs(pairs: string[]) {
 
   const historicalMarkets = store.state.app.historicalMarkets
   const searchPreference = store.state.settings.searchTypes
-  // the filter can't apply while aggr-server is down (no historical markets)
+  // the filter can't apply while the API is down (no historical markets)
   const historicalOnly =
     searchPreference.historical && store.state.app.apiHealthy
   const searchTypes = {

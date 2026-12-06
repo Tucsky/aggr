@@ -201,7 +201,7 @@ const actions = {
   },
   /**
    * Sync supported markets and api health.
-   * Without a reachable aggr-server there is no historical data, so the
+   * Without a reachable API there is no historical data, so the
    * supported markets list is emptied (this is what the chart and search use).
    * @param healthy result of a probe the caller already did
    */
@@ -213,7 +213,9 @@ const actions = {
     const syncId = ++apiSyncId
 
     if (state.apiHealthy && !healthy) {
-      console.warn('[api] aggr-server unreachable, running without it')
+      console.warn(
+        '[api] backend unreachable, historical data and alerts are disabled'
+      )
     }
 
     const markets = healthy ? await getApiSupportedMarkets() : []
@@ -227,7 +229,7 @@ const actions = {
     commit('SET_API_HEALTHY', healthy)
   },
   /**
-   * Re-probe aggr-server, only resync when its status changed
+   * Re-probe the API, only resync when its status changed
    */
   async refreshApiHealth({ dispatch, state }) {
     const healthy = await checkApiHealth()

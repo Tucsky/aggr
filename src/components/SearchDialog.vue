@@ -833,7 +833,7 @@ export default {
   async created() {
     this.selectedPaneId = this.paneId
 
-    // routine check: is aggr-server still (or again) there ?
+    // routine check: is the API still (or again) there ?
     this.$store.dispatch('app/refreshApiHealth')
 
     this.initSelection()

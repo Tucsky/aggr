@@ -135,7 +135,7 @@ export default class App extends Vue {
     this.bindDropFile()
     this.startUpdatingPrice()
 
-    // while aggr-server is unreachable, check regularly whether it came back
+    // while the API is unreachable, check regularly whether it came back
     this.apiHealthInterval = setInterval(() => {
       if (!this.$store.state.app.apiHealthy) {
         this.$store.dispatch('app/refreshApiHealth')

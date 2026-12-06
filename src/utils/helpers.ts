@@ -501,7 +501,7 @@ export function getApiUrl(path: string): string {
 let apiHealthProbe: Promise<boolean>
 
 /**
- * Probe aggr-server with a short timeout so an unreachable or hanging
+ * Probe the API with a short timeout so an unreachable or hanging
  * backend never blocks the front end.
  * no-cors: any HTTP response counts as "up", only network failure/timeout is "down"
  * Concurrent callers share a single probe; the result is not cached.
