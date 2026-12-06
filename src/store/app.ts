@@ -70,6 +70,7 @@ const state = {
 
 // latest api sync wins: a slow older one must not overwrite a newer result
 let apiSyncId = 0
+let lastApiHealthProbe = state.apiHealthy
 
 // consecutive network failures on api requests (reset after a quiet minute)
 const API_FAILURES_THRESHOLD = 2
@@ -215,6 +216,7 @@ const actions = {
       healthy = await checkApiHealth()
     }
 
+    lastApiHealthProbe = healthy
     const syncId = ++apiSyncId
 
     if (state.apiHealthy && !healthy) {
@@ -270,12 +272,13 @@ const actions = {
     }
   },
   /**
-   * Re-probe the API, only resync when its status changed
+   * Re-probe the API, only resync when the probe result changed
    */
-  async refreshApiHealth({ dispatch, state }) {
+  async refreshApiHealth({ dispatch }) {
     const healthy = await checkApiHealth()
 
-    if (healthy !== state.apiHealthy) {
+    if (healthy !== lastApiHealthProbe) {
+      lastApiHealthProbe = healthy
       await dispatch('getApiSupportedPairs', healthy)
     }
   }
