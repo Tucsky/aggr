@@ -346,7 +346,7 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
     } else {
       type = 'perp'
     }
-  } else if (exchangeId === 'BITMEX' || SWAP_OR_PERP_REGEX.test(symbol)) {
+  } else if (SWAP_OR_PERP_REGEX.test(symbol)) {
     if (TWO_DIGITS_REGEX.test(symbol)) {
       type = 'future'
     } else {
