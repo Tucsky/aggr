@@ -498,6 +498,45 @@ export function getApiUrl(path: string): string {
   return base + path
 }
 
+let apiHealthPromise: Promise<boolean>
+
+/**
+ * Probe aggr-server with a short timeout so an unreachable or hanging
+ * backend never blocks the front end. Result is memoized for the session.
+ * no-cors: any HTTP response counts as "up", only network failure/timeout is "down"
+ */
+export function checkApiHealth(timeout = 3000): Promise<boolean> {
+  if (!import.meta.env.VITE_APP_API_URL) {
+    return Promise.resolve(false)
+  }
+
+  if (!apiHealthPromise) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeout)
+
+    apiHealthPromise = fetch(getApiUrl(''), {
+      mode: 'no-cors',
+      cache: 'no-store',
+      signal: controller.signal
+    })
+      .then(() => true)
+      .catch(() => false)
+      .then(healthy => {
+        clearTimeout(timer)
+
+        if (!healthy) {
+          console.warn('[api] aggr-server unreachable, running without it')
+          // don't cache a failure: let a later caller probe again
+          apiHealthPromise = null
+        }
+
+        return healthy
+      })
+  }
+
+  return apiHealthPromise
+}
+
 export function getEventCords(event, page = false) {
   const props = {
     x: page ? 'pageX' : 'clientX',

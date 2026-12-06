@@ -1,7 +1,7 @@
 import store from '@/store'
 import { ProductsData, ProductsStorage } from '@/types/types'
 import { PRODUCTS_EXPIRES_AFTER } from '@/utils/constants'
-import { getApiUrl } from '../utils/helpers'
+import { checkApiHealth, getApiUrl } from '../utils/helpers'
 import aggregatorService from './aggregatorService'
 import workspacesService from './workspacesService'
 
@@ -493,10 +493,22 @@ export async function getApiSupportedMarkets() {
     // console.error(error)
   }
 
+  if (!(await checkApiHealth())) {
+    return products
+  }
+
   try {
-    const products = await fetch(getApiUrl('products')).then(response =>
-      response.json()
-    )
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 5000)
+
+    let products
+    try {
+      products = await fetch(getApiUrl('products'), {
+        signal: controller.signal
+      }).then(response => response.json())
+    } finally {
+      clearTimeout(timer)
+    }
 
     if (!products.length) {
       throw new Error('invalid supported markets list')
