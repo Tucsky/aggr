@@ -194,6 +194,8 @@ export default class OKEX extends Exchange {
     }
 
     if (json.arg.channel === 'liquidation-orders') {
+      const now = Date.now()
+
       return this.emitLiquidations(
         api.id,
         json.data.reduce((acc, pairData) => {
@@ -202,9 +204,12 @@ export default class OKEX extends Exchange {
           }
 
           return acc.concat(
-            pairData.details.map(liquidation =>
-              this.formatLiquidation(liquidation, pairData.instId)
-            )
+            pairData.details
+              // OKX also pushes liquidations hours late, skip those
+              .filter(liquidation => now - liquidation.ts < 60000)
+              .map(liquidation =>
+                this.formatLiquidation(liquidation, pairData.instId)
+              )
           )
         }, [])
       )
