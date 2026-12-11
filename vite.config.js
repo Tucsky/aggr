@@ -115,7 +115,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 8080,
       host: '0.0.0.0',
-      allowedHosts: (env.VITE_ALLOWED_HOSTS || 'localhost').split(',')
+      allowedHosts: mode === 'development' ? true : (env.VITE_ALLOWED_HOSTS || 'localhost').split(',')
     },
     resolve: {
       alias: [
