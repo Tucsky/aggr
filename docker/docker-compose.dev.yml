@@ -22,6 +22,7 @@ services:
       - 8081:8080
     env_file:
       - ../.env
+      - ../.env.docker
     networks:
       - backend
       - frontend
