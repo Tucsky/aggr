@@ -24,6 +24,7 @@ import alertService, { MarketAlerts } from './alertService'
 import dialogService from './dialogService'
 import { stripStablePair } from './productsService'
 import notificationService from './notificationService'
+import { fetchRandomWorkspaceName } from '@/utils/workspaceName'
 
 export interface AggrDB extends DBSchema {
   products: {
@@ -500,6 +501,10 @@ class WorkspacesService {
   }
 
   async createWorkspace(name) {
+    if (!name) {
+      name = await fetchRandomWorkspaceName()
+    }
+
     const timestamp = Date.now()
 
     const panes = JSON.parse(JSON.stringify(defaultPanes))
