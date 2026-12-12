@@ -494,9 +494,17 @@ export async function getApiSupportedMarkets() {
   }
 
   try {
-    const products = await fetch(getApiUrl('products')).then(response =>
-      response.json()
-    )
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 5000)
+
+    let products
+    try {
+      products = await fetch(getApiUrl('products'), {
+        signal: controller.signal
+      }).then(response => response.json())
+    } finally {
+      clearTimeout(timer)
+    }
 
     if (!products.length) {
       throw new Error('invalid supported markets list')
@@ -561,7 +569,9 @@ export async function resolvePairs(pairs: string[]) {
 
   const historicalMarkets = store.state.app.historicalMarkets
   const searchPreference = store.state.settings.searchTypes
-  const historicalOnly = searchPreference.historical
+  // the filter can't apply while the API is down (no historical markets)
+  const historicalOnly =
+    searchPreference.historical && store.state.app.apiHealthy
   const searchTypes = {
     spot: searchPreference.spots,
     perp: searchPreference.perpetuals,

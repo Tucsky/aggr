@@ -1,11 +1,14 @@
 FROM  node:20.2.0-alpine3.17
 
 # set app path within the container
-# use value set in docker-compose
 WORKDIR '/usr/src/app'
 
-# copy the whole development repo
-COPY . .
+# install npm dependencies first (cached layer)
+COPY package*.json ./
+RUN npm ci && chown -R node:node /usr/src/app/node_modules
+
+# copy the rest of the development repo
+COPY --chown=node:node . .
 
 # run app as non-root
 USER node
