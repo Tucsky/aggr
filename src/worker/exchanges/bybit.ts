@@ -13,9 +13,9 @@ export default class BYBIT extends Exchange {
 
   protected endpoints = {
     PRODUCTS: [
-      'https://api.bybit.com/v5/market/instruments-info?category=spot', // BTCUSDT -> BTCUSDT-SPOT
-      'https://api.bybit.com/v5/market/instruments-info?category=linear', // BTCUSDT, BTCPERP, BTC-03NOV23
-      'https://api.bybit.com/v5/market/instruments-info?category=inverse' // BTCUSD, BTCUSDH24
+      'https://api.bybit.com/v5/market/instruments-info?category=spot&limit=1000', // BTCUSDT -> BTCUSDT-SPOT
+      'https://api.bybit.com/v5/market/instruments-info?category=linear&limit=1000', // BTCUSDT, BTCPERP, BTC-03NOV23
+      'https://api.bybit.com/v5/market/instruments-info?category=inverse&limit=1000' // BTCUSD, BTCUSDH24
     ]
   }
 
