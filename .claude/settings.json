@@ -1,0 +1,6 @@
+{
+  "agent": "orchestrator",
+  "permissions": {
+    "deny": ["Agent(orchestrator)"]
+  }
+}

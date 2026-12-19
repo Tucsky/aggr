@@ -1,5 +1,5 @@
 import dialogService from '@/services/dialogService'
-import { randomString } from '@/utils/helpers'
+import { checkApiHealth, randomString } from '@/utils/helpers'
 import Vue from 'vue'
 import { ActionTree, GetterTree, Module, MutationTree } from 'vuex'
 import { ModulesState } from '.'
@@ -42,6 +42,7 @@ export interface AppState {
   isBooted: boolean
   isLoading: boolean
   isExchangesReady: boolean
+  apiHealthy: boolean
   showSearch: boolean
   historicalMarkets: string[]
   apiSupportedTimeframes: string[]
@@ -56,6 +57,7 @@ const state = {
   isBooted: false,
   isLoading: false,
   isExchangesReady: false,
+  apiHealthy: true,
   showSearch: false,
   activeExchanges: {},
   notices: [],
@@ -65,6 +67,14 @@ const state = {
   buildDate: 'now',
   focusedPaneId: null
 } as AppState
+
+// latest api sync wins: a slow older one must not overwrite a newer result
+let apiSyncId = 0
+
+// consecutive network failures on api requests (reset after a quiet minute)
+const API_FAILURES_THRESHOLD = 2
+let apiFailures = 0
+let apiFailuresTimeout: number
 
 const actions = {
   async boot({ commit, dispatch }) {
@@ -194,9 +204,80 @@ const actions = {
 
     commit('TOGGLE_SEARCH', false)
   },
-  async getApiSupportedPairs({ commit }) {
-    const markets = await getApiSupportedMarkets()
+  /**
+   * Sync supported markets and api health.
+   * Without a reachable API there is no historical data, so the
+   * supported markets list is emptied (this is what the chart and search use).
+   * @param healthy result of a probe the caller already did
+   */
+  async getApiSupportedPairs({ commit, dispatch, state }, healthy?: boolean) {
+    if (typeof healthy === 'undefined') {
+      healthy = await checkApiHealth()
+    }
+
+    const syncId = ++apiSyncId
+
+    if (state.apiHealthy && !healthy) {
+      console.warn(
+        '[api] backend unreachable, historical data and alerts are disabled'
+      )
+    }
+
+    const markets = healthy ? await getApiSupportedMarkets() : []
+
+    if (syncId !== apiSyncId) {
+      return
+    }
+
+    const wasHealthy = state.apiHealthy
+
+    // markets first: listeners reacting to apiHealthy need them
     commit('SET_HISTORICAL_MARKETS', markets)
+    commit('SET_API_HEALTHY', healthy)
+
+    if (wasHealthy !== healthy) {
+      // one notice per status change: dismissing it keeps it hidden
+      // until the status changes again
+      dispatch('showNotice', {
+        id: 'api-health',
+        icon: healthy ? 'icon-check' : 'icon-warning',
+        title: healthy
+          ? 'Historical data and alerts are available again'
+          : 'Historical data and alerts are temporarily unavailable',
+        type: healthy ? 'success' : 'warning',
+        // down: stays until dismissed or replaced, up: fades out
+        timeout: healthy ? 6000 : 0
+      })
+    }
+  },
+  /**
+   * Called when a request to the API failed at network level.
+   * After a few failures in a row, probe the API to find out if it went down.
+   */
+  async reportApiFailure({ dispatch, state }) {
+    if (!state.apiHealthy) {
+      return
+    }
+
+    clearTimeout(apiFailuresTimeout)
+    apiFailuresTimeout = setTimeout(() => {
+      apiFailures = 0
+    }, 60000) as unknown as number
+
+    if (++apiFailures >= API_FAILURES_THRESHOLD) {
+      apiFailures = 0
+      await dispatch('refreshApiHealth')
+    }
+  },
+  /**
+   * Re-probe the API, only resync when its status changed
+   */
+  async refreshApiHealth({ dispatch, state }) {
+    const healthy = await checkApiHealth()
+
+    if (healthy !== state.apiHealthy) {
+      await dispatch('getApiSupportedPairs', healthy)
+    }
   }
 } as ActionTree<AppState, ModulesState>
 
@@ -232,6 +313,9 @@ const mutations = {
   },
   TOGGLE_SEARCH(state, value) {
     state.showSearch = typeof value === 'boolean' ? value : !state.showSearch
+  },
+  SET_API_HEALTHY(state, value: boolean) {
+    state.apiHealthy = value
   },
   SET_HISTORICAL_MARKETS(state, value) {
     state.historicalMarkets = value

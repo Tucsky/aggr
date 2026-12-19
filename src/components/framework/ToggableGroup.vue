@@ -5,6 +5,7 @@
         type="checkbox"
         class="form-control"
         :checked="value"
+        :disabled="disabled"
         @change="$emit('change', $event)"
       />
       <div></div>
@@ -44,6 +45,10 @@ import TransitionHeight from './TransitionHeight.vue'
       required: true
     },
     small: {
+      type: Boolean,
+      default: false
+    },
+    disabled: {
       type: Boolean,
       default: false
     },
