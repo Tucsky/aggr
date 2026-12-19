@@ -1,35 +1,43 @@
 import Exchange from '../exchange'
 
+// HIP-3 builder-deployed perp dexes to list alongside native perps
+// their coins are namespaced by dex (xyz:NVDA)
+const HIP3_DEXES = ['xyz']
+
 export default class HYPERLIQUID extends Exchange {
   id = 'HYPERLIQUID'
   protected endpoints: { [id: string]: any } = {
-    PRODUCTS: [
-      {
-        url: 'https://api.hyperliquid.xyz/info',
-        method: 'POST',
-        data: JSON.stringify({ type: 'meta' }),
-        proxy: false
-      }
-    ]
+    PRODUCTS: [null, ...HIP3_DEXES].map(dex => ({
+      url: 'https://api.hyperliquid.xyz/info',
+      method: 'POST',
+      data: JSON.stringify(dex ? { type: 'meta', dex } : { type: 'meta' }),
+      proxy: false
+    }))
   }
 
   async getUrl() {
     return 'wss://api.hyperliquid.xyz/ws'
   }
 
+  validateProducts(data) {
+    // refetch products cached with another set of dexes
+    return !!data.dexes && data.dexes.join() === HIP3_DEXES.join()
+  }
+
   formatProducts(response) {
     const products = []
 
-    const perpResponse = response
-
-    if (perpResponse && perpResponse.universe && perpResponse.universe.length) {
-      for (const product of perpResponse.universe) {
-        products.push(product.name)
+    for (const meta of Array.isArray(response) ? response : [response]) {
+      if (meta && meta.universe) {
+        for (const product of meta.universe) {
+          products.push(product.name)
+        }
       }
     }
 
     return {
-      products
+      products,
+      dexes: HIP3_DEXES
     }
   }
 
@@ -42,6 +50,13 @@ export default class HYPERLIQUID extends Exchange {
     if (!(await super.subscribe(api, pair))) {
       return
     }
+
+    if (!api.ignoreWelcomeMessage) {
+      api.ignoreWelcomeMessage = {}
+    }
+
+    // the first trades message after subscribing replays the 30 latest trades
+    api.ignoreWelcomeMessage[pair] = true
 
     api.send(
       JSON.stringify({
@@ -66,6 +81,10 @@ export default class HYPERLIQUID extends Exchange {
       return
     }
 
+    if (api.ignoreWelcomeMessage) {
+      delete api.ignoreWelcomeMessage[pair]
+    }
+
     api.send(
       JSON.stringify({
         method: 'unsubscribe',
@@ -82,7 +101,14 @@ export default class HYPERLIQUID extends Exchange {
   onMessage(event, api) {
     const json = JSON.parse(event.data)
 
-    if (json && json.channel === 'trades') {
+    if (json && json.channel === 'trades' && json.data.length) {
+      const pair = json.data[0].coin
+
+      if (api.ignoreWelcomeMessage && api.ignoreWelcomeMessage[pair]) {
+        delete api.ignoreWelcomeMessage[pair]
+        return
+      }
+
       return this.emitTrades(
         api.id,
         json.data.map(t => this.formatResponse(t))

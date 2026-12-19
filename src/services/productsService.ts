@@ -385,7 +385,9 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
   } else if (exchangeId === 'COINBASE' && type === 'perp') {
     localSymbol = localSymbol.replace(COINBASE_INTX_REGEX, '')
   } else if (exchangeId === 'HYPERLIQUID') {
-    localSymbol = localSymbol.replace(/^k/, '') + 'USD'
+    // strip HIP-3 dex prefix (xyz:STX) and k (1000) prefix (kPEPE)
+    localSymbol =
+      localSymbol.replace(/^[a-z0-9]+:/, '').replace(/^k/, '') + 'USDC'
   } else if (exchangeId === 'PHEMEX') {
     localSymbol = localSymbol.replace(/^[a-z]/, '')
   } else if (exchangeId === 'WHITEBIT') {
