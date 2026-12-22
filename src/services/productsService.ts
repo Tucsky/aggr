@@ -16,6 +16,8 @@ const DASH_SPOT_REGEX = /-SPOT$/
 const SWAP_OR_PERP_REGEX = /(-|_)swap$|(-|_|:)perp/i
 const TWO_DIGITS_REGEX = /\d{2}/
 const KRAKEN_FUTURES_REGEX = /(PI|FI|PF)_/
+// Kraken and Gate still list Nano under its pre-2021 code NANO, every other exchange uses XNO
+const NANO_BASE_REGEX = /^NANO(?=[-_/])/
 const HUOBI_SUFFIXES_REGEX = /_CW|_CQ|_NW|_NQ/i
 const DERIBIT_PERP_REGEX = /_(\w+)-PERPETUAL/i
 const KUCOIN_SUFFIX_REGEX = /M$/
@@ -396,6 +398,10 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
     localSymbol = localSymbol
       .replace(DASH_SPOT_REGEX, '')
       .replace(/PERP$/, 'USDC')
+  }
+
+  if (exchangeId === 'KRAKEN' || exchangeId === 'GATEIO') {
+    localSymbol = localSymbol.replace(NANO_BASE_REGEX, 'XNO')
   }
 
   localSymbol = localSymbol
