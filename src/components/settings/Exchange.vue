@@ -98,8 +98,8 @@ export default class Exchange extends Vue {
       display: block;
     }
 
-    .settings-exchange__name span:before {
-      width: 0%;
+    .settings-exchange__name span {
+      text-decoration-color: transparent;
     }
   }
 
@@ -153,17 +153,10 @@ export default class Exchange extends Vue {
     text-transform: uppercase;
     white-space: normal;
     font-weight: 600;
-
-    &:before {
-      content: '';
-      position: absolute;
-      top: calc(50% - 1px);
-      height: 2px;
-      background-color: currentColor;
-      transition: width 0.2s $ease-out-expo 0.2s;
-      left: -3px;
-      width: calc(100% + 8px);
-    }
+    // a text decoration is drawn on every line of a wrapped name
+    text-decoration: line-through 2px;
+    text-decoration-color: currentColor;
+    transition: text-decoration-color 0.2s $ease-out-expo 0.2s;
   }
 }
 
