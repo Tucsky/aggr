@@ -449,6 +449,11 @@ export function parseVersion(version: string): number {
 }
 
 export function handleFetchError(err): void {
+  if (err instanceof TypeError) {
+    // network failure (fetch rejects with a TypeError): the API may be down
+    store.dispatch('app/reportApiFailure')
+  }
+
   if (err instanceof Error) {
     const hasSomethingToSay = err.message && err.message !== 'Failed to fetch'
 
@@ -496,6 +501,41 @@ export function getApiUrl(path: string): string {
   }
 
   return base + path
+}
+
+let apiHealthProbe: Promise<boolean>
+
+/**
+ * Probe the API with a short timeout so an unreachable or hanging
+ * backend never blocks the front end.
+ * no-cors: any HTTP response counts as "up", only network failure/timeout is "down"
+ * Concurrent callers share a single probe; the result is not cached.
+ */
+export function checkApiHealth(timeout = 3000): Promise<boolean> {
+  if (!import.meta.env.VITE_APP_API_URL) {
+    return Promise.resolve(false)
+  }
+
+  if (!apiHealthProbe) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeout)
+
+    apiHealthProbe = fetch(getApiUrl(''), {
+      mode: 'no-cors',
+      cache: 'no-store',
+      signal: controller.signal
+    })
+      .then(() => true)
+      .catch(() => false)
+      .then(healthy => {
+        clearTimeout(timer)
+        apiHealthProbe = null
+
+        return healthy
+      })
+  }
+
+  return apiHealthProbe
 }
 
 export function getEventCords(event, page = false) {

@@ -79,6 +79,7 @@ export default class App extends Vue {
   private mainMarkets: string[]
   private faviconElement: HTMLLinkElement
   private stuckTimeout: number
+  private apiHealthInterval: number
   private mainPair: string
   private favicons: { up?: string; down?: string }
 
@@ -133,9 +134,17 @@ export default class App extends Vue {
 
     this.bindDropFile()
     this.startUpdatingPrice()
+
+    // while the API is unreachable, check regularly whether it came back
+    this.apiHealthInterval = setInterval(() => {
+      if (!this.$store.state.app.apiHealthy) {
+        this.$store.dispatch('app/refreshApiHealth')
+      }
+    }, 30000) as unknown as number
   }
 
   beforeDestroy() {
+    clearInterval(this.apiHealthInterval)
     this.unbindDropFile()
     this.stopUpdatingPrice()
   }

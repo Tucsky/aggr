@@ -21,7 +21,7 @@
       <i class="icon-flip"></i>
       <span>Flip</span>
     </button>
-    <template v-if="price">
+    <template v-if="price && apiHealthy">
       <template v-if="alert">
         <div class="dropdown-divider" :data-label="`@${priceFormatted}`"></div>
         <button @click="removeAlert" class="dropdown-item">
@@ -141,6 +141,9 @@ export default {
       }
 
       return getTimeframeForHuman(this.timeframe)
+    },
+    apiHealthy() {
+      return this.$store.state.app.apiHealthy
     },
     alertsEnabled() {
       return this.$store.state.settings.alerts
