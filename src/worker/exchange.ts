@@ -412,9 +412,16 @@ class Exchange extends EventEmitter {
     }
 
     return promiseOfClose.then(() => {
+      const index = this.apis.indexOf(api)
+
+      if (index === -1) {
+        // already removed, splice(-1, 1) would drop another api
+        return
+      }
+
       console.debug(`[${this.id}] remove api ${api.url}`)
       this.onApiRemoved(api)
-      this.apis.splice(this.apis.indexOf(api), 1)
+      this.apis.splice(index, 1)
     })
   }
 
@@ -755,13 +762,13 @@ class Exchange extends EventEmitter {
     }
   }
 
-  getTimeoutDelay(url: string, minDelay = 1000) {
+  getTimeoutDelay(url: string, minDelay = 1000, maxDelay = 60000) {
     const currentDelay = Math.max(
       minDelay,
       this.scheduledOperationsDelays[url] || 0
     )
 
-    this.scheduledOperationsDelays[url] = currentDelay * 1.5
+    this.scheduledOperationsDelays[url] = Math.min(currentDelay * 1.5, maxDelay)
 
     return currentDelay
   }
@@ -843,7 +850,7 @@ class Exchange extends EventEmitter {
 
     for (const api of this.apis) {
       if (api.readyState == WebSocket.CLOSED) {
-        if (!isReconecting && this.reconnectApi(api)) {
+        if (this.reconnectApi(api)) {
           isReconecting = true
         }
       }
