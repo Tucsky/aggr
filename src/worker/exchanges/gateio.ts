@@ -143,19 +143,14 @@ export default class GATEIO extends Exchange {
           liquidations: []
         })
 
-        if (result.trades.length) {
-          return this.emitTrades(
-            api.id,
-            result.trades
-          )
-        }
+        // a single message can carry both trades and liquidations
+        const tradesEmitted = this.emitTrades(api.id, result.trades)
+        const liquidationsEmitted = this.emitLiquidations(
+          api.id,
+          result.liquidations
+        )
 
-        if (result.liquidations.length) {
-          return this.emitLiquidations(
-            api.id,
-            result.liquidations
-          )
-        }
+        return tradesEmitted || liquidationsEmitted
       }
       if (json.channel === 'spot.trades') {
         return this.emitTrades(

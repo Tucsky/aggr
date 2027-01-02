@@ -5,7 +5,6 @@ import BINANCE_US from './BINANCE_US.svg'
 import BITFINEX from './BITFINEX.svg'
 import BITGET from './BITGET.svg'
 import BITMART from './BITMART.svg'
-import BITMEX from './BITMEX.svg'
 import BITSTAMP from './BITSTAMP.svg'
 import BITUNIX from './BITUNIX.svg'
 import BYBIT from './BYBIT.svg'
@@ -38,7 +37,6 @@ export default {
   POLONIEX,
   HITBTC,
   BITSTAMP,
-  BITMEX,
   PHEMEX,
   BITFINEX,
   DYDX,

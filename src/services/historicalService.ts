@@ -21,7 +21,9 @@ export interface HistoricalResponse {
 
 class HistoricalService extends EventEmitter {
   url: string
-  promisesOfData: { [keyword: string]: Promise<HistoricalResponse> } = {}
+  promisesOfData: {
+    [keyword: string]: Promise<HistoricalResponse | null>
+  } = {}
 
   constructor() {
     super()
@@ -50,7 +52,7 @@ class HistoricalService extends EventEmitter {
     to: number,
     timeframe: number,
     markets: string[]
-  ): Promise<HistoricalResponse> {
+  ): Promise<HistoricalResponse | null> {
     const url = this.getApiUrl(from, to, timeframe, markets)
 
     if (this.promisesOfData[url]) {
@@ -82,7 +84,8 @@ class HistoricalService extends EventEmitter {
         }
 
         if (!json.results.length) {
-          throw new Error('No more data')
+          // reaching the end of the history is not an error
+          return null
         }
 
         return this.normalizePoints(
@@ -97,11 +100,10 @@ class HistoricalService extends EventEmitter {
 
         throw err
       })
-      .then(data => {
+      .finally(() => {
+        // also on failure, otherwise the rejected promise stays cached
         store.commit('app/TOGGLE_LOADING', false)
         delete this.promisesOfData[url]
-
-        return data
       })
 
     return this.promisesOfData[url]

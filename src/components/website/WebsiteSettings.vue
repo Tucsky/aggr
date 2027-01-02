@@ -37,6 +37,7 @@
           0: 'Never',
           '10s': 'every 10 seconds',
           '1m': 'every minute',
+          '5m': 'every 5 minutes',
           '15m': 'every 15 minutes',
           '30m': 'every 30 minutes',
           '1h': 'every hour',

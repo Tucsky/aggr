@@ -30,7 +30,6 @@ process.env.VITE_APP_BUILD_DATE =
 process.env.VITE_APP_EXCHANGES = [
   'AGGR',
   'ASTER',
-  'BITMEX',
   'BINANCE_FUTURES',
   'BINANCE_US',
   'KRAKEN',
