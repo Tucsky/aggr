@@ -11,9 +11,7 @@ export interface Api extends WebSocket {
   _reconnecting: boolean
   _wasOpened?: boolean
   _originalUrl?: string
-  _url?: string
   _errored?: boolean
-  _reconnectTimeout?: number
 }
 
 interface ApiEventError extends Event {
@@ -134,7 +132,7 @@ class Exchange extends EventEmitter {
 
     console.debug(`[${this.id}.link] linking ${pair}`)
 
-    return this.resolveApi(pair, hadError)
+    this.resolveApi(pair, hadError)
   }
 
   async resolveApi(pair: string, hadError?: boolean) {
@@ -186,8 +184,6 @@ class Exchange extends EventEmitter {
   createWs(url: string, pair: string) {
     const api = new WebSocket(url) as Api
     api._id = randomString()
-    api._url = url
-    api._reconnecting = false
 
     console.debug(
       `[${this.id}] initiate new ws connection ${url} (${api._id}) for pair ${pair}`
@@ -212,10 +208,6 @@ class Exchange extends EventEmitter {
       api._wasOpened = true
 
       if (typeof this.scheduledOperationsDelays[url] !== 'undefined') {
-        if (this.clearReconnectionDelayTimeout[url]) {
-          clearTimeout(this.clearReconnectionDelayTimeout[url])
-        }
-
         this.clearReconnectionDelayTimeout[url] = setTimeout(() => {
           delete this.clearReconnectionDelayTimeout[url]
           console.debug(
@@ -240,16 +232,9 @@ class Exchange extends EventEmitter {
         delete this.clearReconnectionDelayTimeout[url]
       }
 
-      const subscribeTimeoutId = 'subscribe-' + api._id
-      if (this.scheduledOperations[subscribeTimeoutId]) {
-        clearTimeout(this.scheduledOperations[subscribeTimeoutId])
-        delete this.scheduledOperations[subscribeTimeoutId]
-      }
-
       this.markLoadingAsCompleted(this.connecting, api._id, false)
 
       this.onClose(event, api._connected)
-      const wasDisconnecting = Boolean(this.disconnecting[api._id])
       // resolve disconnecting (as success)
       this.markLoadingAsCompleted(this.disconnecting, api._id, true)
 
@@ -263,15 +248,10 @@ class Exchange extends EventEmitter {
           )})`
         )
 
-        if (api._reconnectTimeout) {
-          clearTimeout(api._reconnectTimeout)
-        }
-
-        api._reconnectTimeout = setTimeout(() => {
-          delete api._reconnectTimeout
+        setTimeout(() => {
           this.reconnectApi(api)
-        }, this.getTimeoutDelay(url)) as unknown as number
-      } else if (!wasDisconnecting) {
+        }, this.getTimeoutDelay(api.url))
+      } else {
         this.removeWs(api)
       }
     }
@@ -300,7 +280,6 @@ class Exchange extends EventEmitter {
         }
       }
     })
-    this.connecting[api._id].promise.catch(() => null)
 
     return api
   }
@@ -389,7 +368,7 @@ class Exchange extends EventEmitter {
     for (let i = 0; i < this.apis.length; i++) {
       if (
         this.apis[i].readyState < 2 &&
-        (this.apis[i]._url || this.apis[i]._originalUrl) === url &&
+        this.apis[i]._originalUrl === url &&
         (!this.maxConnectionsPerApi ||
           this.apis[i]._connected.length + this.apis[i]._pending.length <
             this.maxConnectionsPerApi)
@@ -405,28 +384,9 @@ class Exchange extends EventEmitter {
    * @returns {Promise<void>}
    */
   removeWs(api: Api) {
-    if (api._reconnectTimeout) {
-      clearTimeout(api._reconnectTimeout)
-      delete api._reconnectTimeout
-    }
-
-    const subscribeTimeoutId = 'subscribe-' + api._id
-    if (this.scheduledOperations[subscribeTimeoutId]) {
-      clearTimeout(this.scheduledOperations[subscribeTimeoutId])
-      delete this.scheduledOperations[subscribeTimeoutId]
-    }
-
-    if (this.apis.indexOf(api) === -1) {
-      return Promise.resolve()
-    }
-
     let promiseOfClose
 
     if (api.readyState !== WebSocket.CLOSED) {
-      if (this.disconnecting[api._id] && this.disconnecting[api._id].promise) {
-        return this.disconnecting[api._id].promise
-      }
-
       if (api._connected.length) {
         throw new Error(`Cannot unbind api that still has pairs linked to it`)
       }
@@ -454,11 +414,14 @@ class Exchange extends EventEmitter {
     return promiseOfClose.then(() => {
       const index = this.apis.indexOf(api)
 
-      if (index !== -1) {
-        console.debug(`[${this.id}] remove api ${api.url}`)
-        this.apis.splice(index, 1)
-        this.onApiRemoved(api)
+      if (index === -1) {
+        // already removed, splice(-1, 1) would drop another api
+        return
       }
+
+      console.debug(`[${this.id}] remove api ${api.url}`)
+      this.onApiRemoved(api)
+      this.apis.splice(index, 1)
     })
   }
 
@@ -468,67 +431,29 @@ class Exchange extends EventEmitter {
    * @returns true if has attempted a reconnection
    */
   reconnectApi(api: Api): boolean {
-    if (this.apis.indexOf(api) === -1 || api._reconnecting) {
+    if (this.apis.indexOf(api) === -1) {
       console.debug(
-        `[${this.id}.reconnectApi] reconnect api prevented because api doesn't exist anymore or is already reconnecting (url: ${api.url})`
+        `[${this.id}.reconnectApi] reconnect api prevented because api doesn't exist anymore (url: ${api.url})`
       )
       return false
     }
-
-    if (api._reconnectTimeout) {
-      clearTimeout(api._reconnectTimeout)
-      delete api._reconnectTimeout
-    }
-
-    api._reconnecting = true
 
     console.debug(
       `[${this.id}.reconnectApi] reconnect api (url: ${
         api.url
       }, _connected: ${api._connected.join(
         ', '
-      )}, _pending: ${api._pending.join(', ')}, readyState: ${api.readyState})`
+      )}, _pending: ${api._connected.join(', ')}, readyState: ${
+        api.readyState
+      })`
     )
 
-    const connectedPairs = api._connected.slice()
-    const pendingPairs = api._pending.slice()
-    const pairsToReconnect = [
-      ...pendingPairs,
-      ...connectedPairs.filter(pair => pendingPairs.indexOf(pair) === -1)
-    ]
+    const pairsToReconnect = [...api._pending, ...api._connected]
+    const hasPairs = pairsToReconnect.length > 0
+    this.removeWs(api)
+    this.reconnectPairs(pairsToReconnect, api._errored)
 
-    if (!pairsToReconnect.length) {
-      this.removeWs(api)
-      return false
-    }
-
-    this.detachAndReconnectApi(api, connectedPairs, pairsToReconnect)
-
-    return true
-  }
-
-  async detachAndReconnectApi(
-    api: Api,
-    connectedPairs: string[],
-    pairsToReconnect: string[]
-  ) {
-    api._pending.splice(0, api._pending.length)
-
-    for (const pair of connectedPairs) {
-      await this.unsubscribe(api, pair)
-    }
-
-    await this.removeWs(api)
-
-    await sleep(500)
-
-    for (const pair of pairsToReconnect) {
-      try {
-        await this.link(this.id + ':' + pair, api._errored)
-      } catch (error) {
-        console.error(error)
-      }
-    }
+    return hasPairs
   }
 
   /**
@@ -702,11 +627,6 @@ class Exchange extends EventEmitter {
    * @param {string} pair
    */
   async subscribe(api, pair) {
-    if (api.readyState !== WebSocket.OPEN) {
-      // webSocket is in CONNECTING, CLOSING or CLOSED state
-      return false
-    }
-
     if (!this.markPairAsConnected(api, pair)) {
       // pair is already attached
       return false
@@ -714,11 +634,16 @@ class Exchange extends EventEmitter {
 
     this.emit('subscribed', pair, api.url)
 
+    if (api.readyState !== WebSocket.OPEN) {
+      // webSocket is in CLOSING or CLOSED state
+      return false
+    }
+
     if (this.delayBetweenMessages) {
       await sleep(this.delayBetweenMessages * this.apis.length)
     }
 
-    return api.readyState === WebSocket.OPEN
+    return true
   }
 
   /**
@@ -838,12 +763,12 @@ class Exchange extends EventEmitter {
   }
 
   getTimeoutDelay(url: string, minDelay = 1000, maxDelay = 60000) {
-    const currentDelay = Math.min(
-      maxDelay,
-      Math.max(minDelay, this.scheduledOperationsDelays[url] || 0)
+    const currentDelay = Math.max(
+      minDelay,
+      this.scheduledOperationsDelays[url] || 0
     )
 
-    this.scheduledOperationsDelays[url] = Math.min(maxDelay, currentDelay * 1.5)
+    this.scheduledOperationsDelays[url] = Math.min(currentDelay * 1.5, maxDelay)
 
     return currentDelay
   }
@@ -921,17 +846,17 @@ class Exchange extends EventEmitter {
 
   reconnectAllClosedApis() {
     this.scheduledOperationsDelays = {}
-    let isReconnecting = false
+    let isReconecting = false
 
-    for (const api of this.apis.slice()) {
+    for (const api of this.apis) {
       if (api.readyState == WebSocket.CLOSED) {
         if (this.reconnectApi(api)) {
-          isReconnecting = true
+          isReconecting = true
         }
       }
     }
 
-    return isReconnecting
+    return isReconecting
   }
 }
 

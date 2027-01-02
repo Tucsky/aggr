@@ -5,8 +5,6 @@ import settings from '../settings'
 type BinanceFuturesApi = Api & {
   _liquidationApi?: WebSocket | null
   _liquidationApiClosing?: boolean
-  _liquidationApiReconnectTimeout?: number
-  _liquidationApiReconnectDelay?: number
 }
 
 export default class BINANCE_FUTURES extends Exchange {
@@ -34,21 +32,6 @@ export default class BINANCE_FUTURES extends Exchange {
 
   private isDapiApi(api: BinanceFuturesApi) {
     return (api._originalUrl || api.url).includes('dstream.binance.com')
-  }
-
-  private getLiquidationUrl(api: BinanceFuturesApi) {
-    const baseUrl = 'wss://fstream.binance.com/market/ws'
-
-    if (
-      settings.wsProxyUrl &&
-      api._originalUrl &&
-      api._url &&
-      api._url !== api._originalUrl
-    ) {
-      return settings.wsProxyUrl + baseUrl
-    }
-
-    return baseUrl
   }
 
   private getMainSubscriptionParams(pair: string) {
@@ -234,11 +217,6 @@ export default class BINANCE_FUTURES extends Exchange {
   }
 
   openLiquidationApi(api: BinanceFuturesApi) {
-    if (api._liquidationApiReconnectTimeout) {
-      clearTimeout(api._liquidationApiReconnectTimeout)
-      delete api._liquidationApiReconnectTimeout
-    }
-
     if (this.isDapiApi(api) || this.getTradeChannel() !== 'trade') {
       return
     }
@@ -253,38 +231,12 @@ export default class BINANCE_FUTURES extends Exchange {
 
     api._liquidationApiClosing = false
 
-    const liquidationApi = new WebSocket(this.getLiquidationUrl(api))
+    const liquidationApi = new WebSocket('wss://fstream.binance.com/market/ws')
     api._liquidationApi = liquidationApi
 
     liquidationApi.onopen = () => {
-      api._liquidationApiReconnectDelay = 0
-
-      const params = []
-      const subscriptionId = ++this.lastSubscriptionId
-
       for (const pair of api._connected) {
-        if (!this.needsParallelLiquidationStream(pair)) {
-          continue
-        }
-
-        const param = pair + '@forceOrder'
-
-        if (this.subscriptions[param]) {
-          continue
-        }
-
-        this.subscriptions[param] = subscriptionId
-        params.push(param)
-      }
-
-      if (params.length) {
-        liquidationApi.send(
-          JSON.stringify({
-            method: 'SUBSCRIBE',
-            params,
-            id: subscriptionId
-          })
-        )
+        this.subscribeLiquidations(api, pair)
       }
     }
 
@@ -306,30 +258,11 @@ export default class BINANCE_FUTURES extends Exchange {
       }
 
       if (api.readyState === WebSocket.OPEN) {
-        const delay = Math.min(
-          60000,
-          Math.max(1000, api._liquidationApiReconnectDelay || 0)
-        )
-        api._liquidationApiReconnectDelay = Math.min(60000, delay * 1.5)
-
         console.debug(
-          `[${this.id}] liquidation api closed unexpectedly, reopen in ${delay}ms`
+          `[${this.id}] liquidation api closed unexpectedly, reopen now`
         )
 
-        if (api._liquidationApiReconnectTimeout) {
-          clearTimeout(api._liquidationApiReconnectTimeout)
-        }
-
-        api._liquidationApiReconnectTimeout = setTimeout(() => {
-          delete api._liquidationApiReconnectTimeout
-
-          if (
-            !api._liquidationApiClosing &&
-            api.readyState === WebSocket.OPEN
-          ) {
-            this.openLiquidationApi(api)
-          }
-        }, delay) as unknown as number
+        this.openLiquidationApi(api)
       }
     }
 
@@ -402,17 +335,6 @@ export default class BINANCE_FUTURES extends Exchange {
   onApiRemoved(api: BinanceFuturesApi) {
     api._liquidationApiClosing = true
 
-    if (api._liquidationApiReconnectTimeout) {
-      clearTimeout(api._liquidationApiReconnectTimeout)
-      delete api._liquidationApiReconnectTimeout
-    }
-
-    delete api._liquidationApiReconnectDelay
-
-    for (const pair of api._connected || []) {
-      delete this.subscriptions[pair + '@forceOrder']
-    }
-
     if (
       api._liquidationApi &&
       (api._liquidationApi.readyState === WebSocket.OPEN ||
@@ -420,30 +342,5 @@ export default class BINANCE_FUTURES extends Exchange {
     ) {
       api._liquidationApi.close()
     }
-  }
-
-  reconnectAllClosedApis() {
-    let isReconnecting = super.reconnectAllClosedApis()
-
-    for (const api of this.apis as BinanceFuturesApi[]) {
-      if (
-        api.readyState === WebSocket.OPEN &&
-        !this.isDapiApi(api) &&
-        this.getTradeChannel() === 'trade' &&
-        (!api._liquidationApi ||
-          api._liquidationApi.readyState === WebSocket.CLOSED)
-      ) {
-        if (api._liquidationApiReconnectTimeout) {
-          clearTimeout(api._liquidationApiReconnectTimeout)
-          delete api._liquidationApiReconnectTimeout
-        }
-
-        api._liquidationApiReconnectDelay = 0
-        this.openLiquidationApi(api)
-        isReconnecting = true
-      }
-    }
-
-    return isReconnecting
   }
 }
