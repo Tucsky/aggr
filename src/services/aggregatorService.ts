@@ -271,6 +271,10 @@ class AggregatorService extends EventEmitter {
         this.worker.postMessage({ op: 'clearReconnectionTimeout' })
       }
     })
+
+    window.addEventListener('online', () => {
+      this.worker.postMessage({ op: 'clearReconnectionTimeout' })
+    })
   }
 }
 
